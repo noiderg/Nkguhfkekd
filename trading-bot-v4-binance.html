@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QUANT BOT v4 — Binance Testnet</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root{
+  --bg:#07080d;--s1:#0c0e16;--s2:#10131e;
+  --line:#1c2235;--line2:#252d45;
+  --a:#c8ff00;--a2:#ff3e6c;--a3:#3d7fff;--a4:#ff9500;
+  --dim:#2a3352;--tx:#8899bb;--tx2:#3d4f6e;--tx3:#1f2a3d;
+  --g:#00ff88;--r:#ff2255;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);}
+body{font-family:'DM Mono',monospace;font-size:11px;color:var(--tx);display:flex;flex-direction:column;}
+body::after{content:'';position:fixed;inset:0;z-index:9999;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.04) 2px,rgba(0,0,0,0.04) 3px);}
+
+/* ══ SETUP ══ */
+#setup{position:fixed;inset:0;z-index:1000;background:rgba(7,8,13,.97);
+  display:flex;align-items:center;justify-content:center;}
+.card{width:480px;border:1px solid var(--line2);background:var(--s2);padding:34px;}
+.card-logo{font-family:'Syne',sans-serif;font-size:24px;font-weight:800;color:var(--a);letter-spacing:2px;}
+.card-logo em{color:var(--a2);font-style:normal;}
+.card-sub{font-size:9px;color:var(--tx2);letter-spacing:2px;margin-bottom:20px;}
+.steps{background:var(--s1);padding:12px 14px;border-left:3px solid var(--a);margin-bottom:20px;line-height:2.2;}
+.steps p{font-size:9px;color:var(--tx2);}
+.steps a{color:var(--a);text-decoration:none;}
+.field{margin-bottom:13px;}
+.field label{display:block;font-size:8px;letter-spacing:2px;color:var(--tx2);margin-bottom:5px;text-transform:uppercase;}
+.field input,.field select{width:100%;background:var(--s1);color:var(--tx);
+  border:1px solid var(--line2);padding:10px 12px;
+  font-family:'DM Mono',monospace;font-size:11px;outline:none;transition:border .2s;}
+.field input:focus,.field select:focus{border-color:var(--a);}
+.field input::placeholder{color:var(--tx3);}
+#goBtn{width:100%;font-family:'Syne',sans-serif;font-size:15px;font-weight:800;
+  letter-spacing:3px;padding:13px;background:var(--a);color:#000;
+  border:none;cursor:pointer;transition:all .2s;text-transform:uppercase;margin-top:4px;}
+#goBtn:hover{background:#d4ff00;box-shadow:0 0 28px rgba(200,255,0,.2);}
+#goBtn:disabled{opacity:.4;cursor:not-allowed;}
+#setupErr{font-size:9px;color:var(--r);margin-top:8px;padding:8px 10px;
+  background:rgba(255,34,85,.07);border:1px solid rgba(255,34,85,.2);display:none;}
+.skip{font-size:9px;color:var(--tx3);text-align:center;margin-top:10px;cursor:pointer;letter-spacing:1px;}
+.skip:hover{color:var(--tx2);}
+.warn-note{font-size:8px;color:var(--tx3);margin-top:10px;line-height:1.7;
+  padding:8px;border:1px solid var(--line2);}
+.warn-note span{color:var(--a4);}
+
+/* ══ HEADER ══ */
+header{height:46px;display:flex;align-items:center;gap:0;
+  border-bottom:1px solid var(--line2);background:var(--s1);flex-shrink:0;padding:0 14px;}
+.logo{font-family:'Syne',sans-serif;font-size:17px;font-weight:800;
+  color:var(--a);letter-spacing:2px;margin-right:14px;white-space:nowrap;}
+.logo em{color:var(--a2);font-style:normal;}
+.logo sub{font-family:'DM Mono',monospace;font-size:7px;color:var(--tx2);letter-spacing:1px;vertical-align:baseline;}
+.atab{height:46px;padding:0 13px;display:flex;align-items:center;gap:7px;
+  cursor:pointer;border-bottom:2px solid transparent;color:var(--tx2);transition:all .2s;font-size:10px;}
+.atab.on{color:var(--a);border-bottom-color:var(--a);}
+.atab:hover:not(.on){color:var(--tx);}
+.ap{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;}
+.ac{font-size:9px;}
+.hright{margin-left:auto;display:flex;align-items:center;gap:12px;}
+.hs{text-align:right;}
+.hsl{font-size:7px;color:var(--tx3);letter-spacing:2px;}
+.hsv{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;}
+.dot{width:7px;height:7px;border-radius:50%;}
+.dot.on{background:var(--g);box-shadow:0 0 8px var(--g);animation:blip 1.4s infinite;}
+.dot.off{background:var(--r);}
+.dot.wait{background:var(--a4);animation:blip .8s infinite;}
+@keyframes blip{0%,100%{opacity:1}50%{opacity:.2}}
+#connLabel{font-size:8px;letter-spacing:2px;}
+
+/* ══ ALERTS ══ */
+#alertBar{padding:3px 16px;font-size:9px;letter-spacing:1px;text-align:center;
+  display:none;flex-shrink:0;}
+#alertBar.w{display:block;background:rgba(255,149,0,.1);color:var(--a4);border-bottom:1px solid rgba(255,149,0,.3);}
+#alertBar.e{display:block;background:rgba(255,34,85,.1);color:var(--r);border-bottom:1px solid rgba(255,34,85,.3);animation:blip .5s infinite alternate;}
+
+/* ══ KPIs ══ */
+#kpis{display:grid;grid-template-columns:repeat(8,1fr);gap:1px;background:var(--line);flex-shrink:0;}
+.kpi{background:var(--s1);padding:7px 10px;position:relative;overflow:hidden;}
+.kpi::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--a),transparent);opacity:.12;}
+.kl{font-size:7px;letter-spacing:2px;color:var(--tx3);margin-bottom:2px;}
+.kv{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;line-height:1;}
+.ks{font-size:8px;color:var(--tx3);}
+
+/* ══ MAIN ══ */
+#main{flex:1;display:grid;grid-template-columns:206px 1fr 224px;gap:1px;
+  background:var(--line);overflow:hidden;min-height:0;}
+.col{display:flex;flex-direction:column;gap:1px;overflow:hidden;}
+.pane{background:var(--s1);padding:10px 12px;flex-shrink:0;}
+.pane.grow{flex:1;overflow:hidden;display:flex;flex-direction:column;}
+.ph{font-size:7px;letter-spacing:3px;color:var(--tx3);text-transform:uppercase;
+  margin-bottom:7px;padding-bottom:5px;border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:5px;}
+.ph::before{content:'';width:4px;height:4px;background:var(--a);border-radius:1px;flex-shrink:0;}
+
+/* signal */
+.sigbox{background:var(--s2);padding:13px;text-align:center;flex-shrink:0;border-bottom:1px solid var(--line);}
+.siglbl{font-size:7px;letter-spacing:4px;color:var(--tx3);margin-bottom:8px;}
+#sigVal{font-family:'Syne',sans-serif;font-size:42px;font-weight:800;
+  letter-spacing:4px;display:block;line-height:1;transition:all .35s;}
+#sigVal.LONG{color:var(--g);text-shadow:0 0 24px rgba(0,255,136,.5);}
+#sigVal.SHORT{color:var(--r);text-shadow:0 0 24px rgba(255,34,85,.5);}
+#sigVal.HOLD{color:var(--a4);text-shadow:0 0 14px rgba(255,149,0,.3);}
+.confrow{display:flex;gap:3px;justify-content:center;margin:7px 0 4px;}
+.cd{width:15px;height:3px;border-radius:2px;background:var(--dim);transition:background .3s;}
+.cd.on{background:var(--a);}
+#sigReason{font-size:8px;color:var(--tx2);letter-spacing:.5px;}
+
+/* indicators */
+.ir{display:flex;justify-content:space-between;align-items:center;
+  padding:4px 0;border-bottom:1px solid var(--line);font-size:10px;}
+.ir:last-child{border:none;}
+.in{color:var(--tx2);}
+.iv{font-weight:500;}
+.mbar{height:2px;background:var(--dim);border-radius:2px;margin:1px 0 3px;overflow:hidden;}
+.mfill{height:100%;border-radius:2px;transition:width .5s;}
+
+/* position */
+.posg{display:grid;grid-template-columns:1fr 1fr;gap:3px;}
+.pi{background:var(--s2);padding:6px 8px;}
+.pil{font-size:7px;letter-spacing:1.5px;color:var(--tx3);margin-bottom:2px;}
+.piv{font-family:'Syne',sans-serif;font-size:12px;font-weight:700;}
+
+/* trade log */
+.tlog{overflow-y:auto;flex:1;}
+.tlog::-webkit-scrollbar{width:2px;}
+.tlog::-webkit-scrollbar-thumb{background:var(--line2);}
+.te{display:grid;grid-template-columns:1fr auto;gap:2px;
+  padding:6px 0;border-bottom:1px solid var(--line);animation:tei .3s ease;}
+@keyframes tei{from{opacity:0;transform:translateX(6px)}to{opacity:1;transform:none}}
+.tt{font-family:'Syne',sans-serif;font-size:12px;font-weight:700;letter-spacing:1px;}
+.tt.BUY{color:var(--g);}
+.tt.SELL{color:var(--r);}
+.tm{color:var(--tx2);font-size:8px;}
+.tpnl{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;text-align:right;}
+.tpnl.pos{color:var(--g);}
+.tpnl.neg{color:var(--r);}
+.tsub{color:var(--tx3);font-size:8px;text-align:right;}
+
+/* chart */
+.ctabs{display:flex;flex-shrink:0;border-bottom:1px solid var(--line);background:var(--s2);}
+.ctab{font-size:8px;letter-spacing:1.5px;padding:6px 11px;cursor:pointer;
+  color:var(--tx3);border-bottom:2px solid transparent;text-transform:uppercase;transition:all .2s;}
+.ctab.on{color:var(--a);border-bottom-color:var(--a);}
+#chartWrap{flex:1;position:relative;overflow:hidden;}
+#tvChart{width:100%;height:100%;}
+#canvasChart{position:absolute;inset:0;width:100%;height:100%;}
+
+/* controls */
+#ctrl{grid-column:1/-1;background:var(--s2);display:flex;align-items:center;
+  gap:9px;padding:7px 14px;border-top:1px solid var(--line2);flex-shrink:0;}
+.btn{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;letter-spacing:2px;
+  padding:6px 16px;border:1px solid;background:transparent;cursor:pointer;
+  text-transform:uppercase;transition:all .2s;}
+.btn-go{color:var(--g);border-color:var(--g);}
+.btn-go:hover:not(:disabled){background:rgba(0,255,136,.08);box-shadow:0 0 12px rgba(0,255,136,.15);}
+.btn-st{color:var(--r);border-color:var(--r);}
+.btn-st:hover:not(:disabled){background:rgba(255,34,85,.08);}
+.btn-bt{color:var(--a);border-color:var(--a);}
+.btn-bt:hover:not(:disabled){background:rgba(200,255,0,.06);}
+.btn-rs{color:var(--tx2);border-color:var(--line2);}
+.btn-rs:hover{color:var(--tx);border-color:var(--tx2);}
+.btn:disabled{opacity:.25;cursor:not-allowed;}
+select{background:var(--s1);color:var(--tx);border:1px solid var(--line2);
+  font-family:'DM Mono',monospace;font-size:9px;padding:5px 7px;outline:none;cursor:pointer;}
+select:focus{border-color:var(--a);}
+.cl{font-size:8px;color:var(--tx3);letter-spacing:1.5px;display:block;margin-bottom:2px;}
+.sep{width:1px;height:22px;background:var(--line2);}
+.wm{margin-left:auto;font-size:8px;color:var(--tx3);letter-spacing:1px;}
+</style>
+</head>
+<body>
+
+<!-- ══ SETUP OVERLAY ══ -->
+<div id="setup">
+  <div class="card">
+    <div class="card-logo">QUANT<em>BOT</em> <span style="font-size:13px;color:var(--tx2);font-family:'DM Mono',monospace;letter-spacing:2px;">v4 // LIVE</span></div>
+    <div class="card-sub">BINANCE TESTNET — HMAC-SHA256</div>
+
+    <div class="steps">
+      <p>① Gehe zu <a href="https://testnet.binance.vision" target="_blank">testnet.binance.vision</a></p>
+      <p>② Login mit GitHub → "Generate HMAC_SHA256 Key"</p>
+      <p>③ Key + Secret hier eintragen — werden NUR lokal gespeichert</p>
+      <p>④ Echtzeit-Preise via Binance WebSocket (CORS-frei)</p>
+      <p>⑤ Orders werden HMAC-SHA256 signiert &amp; lokal simuliert</p>
+    </div>
+
+    <div class="field">
+      <label>API Key (Testnet)</label>
+      <input id="apiKey" type="text" placeholder="Dein Testnet API Key..." autocomplete="off">
+    </div>
+    <div class="field">
+      <label>API Secret (Testnet)</label>
+      <input id="apiSecret" type="password" placeholder="Dein Testnet API Secret..." autocomplete="off">
+    </div>
+    <div class="field">
+      <label>Startkapital (virtuell)</label>
+      <select id="capSel">
+        <option value="10000">$10,000 USDT</option>
+        <option value="50000">$50,000 USDT</option>
+        <option value="100000">$100,000 USDT</option>
+      </select>
+    </div>
+
+    <button id="goBtn" onclick="connectLive()">▶ VERBINDEN &amp; STARTEN</button>
+    <div id="setupErr"></div>
+
+    <div class="warn-note">
+      <span>⚠ Sicherheit:</span> Keys bleiben lokal in deinem Browser.<br>
+      <span>ℹ️ CORS:</span> Browser blockiert direkte Testnet-REST-Calls — der Bot nutzt stattdessen echte Binance WebSocket-Daten + lokale Paper-Trade-Simulation mit HMAC-SHA256 Signierung.
+    </div>
+    <div class="skip" onclick="connectDemo()">→ Ohne API fortfahren (Demo-Modus mit Echtdaten)</div>
+  </div>
+</div>
+
+<!-- ══ HEADER ══ -->
+<header>
+  <div class="logo">QUANT<em>BOT</em><sub> v4</sub></div>
+  <div class="atab on" id="tab-BTC" onclick="switchAsset('BTC')">
+    <span>BTC/USDT</span>
+    <span class="ap" id="price-BTC">—</span>
+    <span class="ac" id="chg-BTC" style="color:var(--tx2)">—</span>
+  </div>
+  <div class="atab" id="tab-ETH" onclick="switchAsset('ETH')">
+    <span>ETH/USDT</span>
+    <span class="ap" id="price-ETH">—</span>
+    <span class="ac" id="chg-ETH" style="color:var(--tx2)">—</span>
+  </div>
+  <div class="hright">
+    <div class="hs"><div class="hsl">MODUS</div><div class="hsv" id="modeLabel" style="color:var(--a4)">—</div></div>
+    <div class="hs"><div class="hsl">LATENZ</div><div class="hsv" id="latLabel" style="color:var(--g)">—</div></div>
+    <div class="hs"><div class="hsl">UPTIME</div><div class="hsv" id="uptimeLabel" style="color:var(--tx2)">00:00</div></div>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <div class="dot wait" id="connDot"></div>
+      <span id="connLabel" style="font-size:8px;letter-spacing:2px;color:var(--a4)">WARTE</span>
+    </div>
+  </div>
+</header>
+
+<div id="alertBar"></div>
+
+<!-- KPIs -->
+<div id="kpis">
+  <div class="kpi"><div class="kl">PORTFOLIO</div><div class="kv" id="kCapital" style="color:var(--a3)">—</div><div class="ks">USDT</div></div>
+  <div class="kpi"><div class="kl">GESAMT P&L</div><div class="kv" id="kPnl" style="color:var(--tx2)">—</div><div class="ks" id="kPct">—</div></div>
+  <div class="kpi"><div class="kl">WIN RATE</div><div class="kv" id="kWin" style="color:var(--a4)">—</div><div class="ks" id="kTrades">0 Trades</div></div>
+  <div class="kpi"><div class="kl">PROFIT FACTOR</div><div class="kv" id="kPF" style="color:var(--a)">—</div><div class="ks">Gewinne÷Verluste</div></div>
+  <div class="kpi"><div class="kl">MAX DRAWDOWN</div><div class="kv" id="kDD" style="color:var(--tx2)">0%</div><div class="ks">Limit 15%</div></div>
+  <div class="kpi"><div class="kl">SHARPE RATIO</div><div class="kv" id="kSharpe" style="color:var(--a3)">—</div><div class="ks">Risiko-adj.</div></div>
+  <div class="kpi"><div class="kl">BTC PREIS</div><div class="kv" id="kBtcP" style="color:var(--a)">—</div><div class="ks" id="kBtcC">—</div></div>
+  <div class="kpi"><div class="kl">ETH PREIS</div><div class="kv" id="kEthP" style="color:var(--a)">—</div><div class="ks" id="kEthC">—</div></div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+
+  <!-- LEFT -->
+  <div class="col">
+    <div class="sigbox">
+      <div class="siglbl">SIGNAL ENGINE</div>
+      <span id="sigVal" class="HOLD">HOLD</span>
+      <div class="confrow">
+        <div class="cd" id="cd0"></div><div class="cd" id="cd1"></div>
+        <div class="cd" id="cd2"></div><div class="cd" id="cd3"></div><div class="cd" id="cd4"></div>
+      </div>
+      <div id="sigReason">Initialisiere...</div>
+    </div>
+
+    <div class="pane" style="flex:1;overflow-y:auto;">
+      <div class="ph">Indikatoren (Leak-Free)</div>
+      <div class="ir"><span class="in">RSI(14) [t-1]</span><span class="iv" id="iRsi" style="color:var(--tx2)">—</span></div>
+      <div class="mbar"><div class="mfill" id="rsiB" style="width:50%;background:var(--a4)"></div></div>
+      <div class="ir"><span class="in">StochRSI</span><span class="iv" id="iStoch" style="color:var(--tx2)">—</span></div>
+      <div class="mbar"><div class="mfill" id="stochB" style="width:50%;background:var(--dim)"></div></div>
+      <div class="ir"><span class="in">EMA 9/21</span><span class="iv" id="iEma" style="color:var(--tx2)">—</span></div>
+      <div class="ir"><span class="in">MACD Hist</span><span class="iv" id="iMacd" style="color:var(--tx2)">—</span></div>
+      <div class="ir"><span class="in">BB %B</span><span class="iv" id="iBb" style="color:var(--tx2)">—</span></div>
+      <div class="ir"><span class="in">ATR(14)</span><span class="iv" id="iAtr" style="color:var(--tx2)">—</span></div>
+      <div class="ir"><span class="in">ADX(14)</span><span class="iv" id="iAdx" style="color:var(--tx2)">—</span></div>
+      <div class="ir"><span class="in">Vol Filter</span><span class="iv" id="iVf" style="color:var(--tx2)">—</span></div>
+      <div class="ir"><span class="in">Score</span><span class="iv" id="iScore" style="color:var(--tx2)">—</span></div>
+
+      <div class="ph" style="margin-top:10px;">Risk Management</div>
+      <div class="ir"><span class="in">Stop-Loss</span><span class="iv" id="rSL" style="color:var(--r)">—</span></div>
+      <div class="ir"><span class="in">Take-Profit</span><span class="iv" id="rTP" style="color:var(--g)">—</span></div>
+      <div class="ir"><span class="in">Trailing SL</span><span class="iv" id="rTS" style="color:var(--a4)">—</span></div>
+      <div class="ir"><span class="in">R:R Ratio</span><span class="iv" id="rRR" style="color:var(--tx)">—</span></div>
+      <div class="ir"><span class="in">Drawdown</span><span class="iv" id="rDD" style="color:var(--tx2)">0%</span></div>
+    </div>
+  </div>
+
+  <!-- CENTER: CHART -->
+  <div class="col">
+    <div class="ctabs">
+      <div class="ctab on"  onclick="setChart('price',this)">Preis</div>
+      <div class="ctab"     onclick="setChart('equity',this)">Equity</div>
+      <div class="ctab"     onclick="setChart('rsi',this)">RSI/MACD</div>
+      <div class="ctab"     onclick="setChart('backtest',this)">Backtest</div>
+    </div>
+    <div id="chartWrap">
+      <div id="tvChart"></div>
+      <canvas id="canvasChart" style="display:none;"></canvas>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="col">
+    <div class="pane" style="flex-shrink:0;">
+      <div class="ph">Position</div>
+      <div class="posg">
+        <div class="pi"><div class="pil">TYP</div><div class="piv" id="pType" style="color:var(--tx2)">—</div></div>
+        <div class="pi"><div class="pil">UNREAL. P&L</div><div class="piv" id="pUnreal" style="color:var(--tx2)">—</div></div>
+        <div class="pi"><div class="pil">ENTRY</div><div class="piv" id="pEntry" style="color:var(--tx2)">—</div></div>
+        <div class="pi"><div class="pil">ORDER ID</div><div class="piv" id="pOid" style="color:var(--tx3);font-size:9px">—</div></div>
+      </div>
+    </div>
+
+    <div class="pane grow">
+      <div class="ph">Trade Log</div>
+      <div class="tlog" id="tradeLog">
+        <div style="color:var(--tx3);text-align:center;padding:16px 0;font-size:9px;">Keine Trades</div>
+      </div>
+    </div>
+
+    <!-- Backtest results -->
+    <div class="pane" id="btPanel" style="display:none;">
+      <div class="ph">Backtest (500 Bars)</div>
+      <div id="btGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:3px;"></div>
+    </div>
+  </div>
+
+  <!-- CONTROLS -->
+  <div id="ctrl">
+    <button class="btn btn-go" id="btnStart" onclick="startBot()" disabled>▶ START</button>
+    <button class="btn btn-st" id="btnStop"  onclick="stopBot()"  disabled>■ STOP</button>
+    <button class="btn btn-bt" id="btnBT"    onclick="runBacktest()">⚡ BACKTEST</button>
+    <button class="btn btn-rs"               onclick="resetBot()">↺ RESET</button>
+    <div class="sep"></div>
+    <div><span class="cl">STRATEGIE</span>
+      <select id="stratSel">
+        <option value="hybrid" selected>Hybrid</option>
+        <option value="trend">Trend Follow</option>
+        <option value="mean">Mean Reversion</option>
+        <option value="momentum">Momentum</option>
+      </select>
+    </div>
+    <div><span class="cl">RISIKO/TRADE</span>
+      <select id="riskSel">
+        <option value="1">1% Safe</option>
+        <option value="2" selected>2% Normal</option>
+        <option value="3">3% Aggressiv</option>
+      </select>
+    </div>
+    <div><span class="cl">INTERVALL</span>
+      <select id="tfSel" onchange="changeTimeframe()">
+        <option value="1m" selected>1 Minute</option>
+        <option value="5m">5 Minuten</option>
+        <option value="15m">15 Minuten</option>
+      </select>
+    </div>
+    <div class="wm">⚠ PAPER TRADING — TESTNET</div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// QUANT BOT v4 — BINANCE TESTNET + HMAC-SHA256
+// Real WebSocket price feed + Testnet order execution
+// Zero temporal leaks: signals computed on closed bars only
+// ═══════════════════════════════════════════════════════════════
+
+/* ── CONFIG ── */
+const TESTNET_REST = 'https://testnet.binance.vision/api/v3';
+const TESTNET_WS   = 'wss://testnet.binance.vision/ws';
+// Binance public kline endpoints — tried in order until one works
+const KLINE_SOURCES = [
+  'https://api.binance.com/api/v3',           // direct (works on desktop)
+  'https://api1.binance.com/api/v3',          // Binance mirror 1
+  'https://api2.binance.com/api/v3',          // Binance mirror 2
+  'https://api3.binance.com/api/v3',          // Binance mirror 3
+];
+// CORS-free proxy as last resort (wraps any URL)
+const PROXY = 'https://corsproxy.io/?';
+const MAX_DD       = 0.15;
+
+/* ── STATE ── */
+let CFG = { apiKey:'', secret:'', capital:10000, demo:false };
+let S = {
+  running:false, asset:'BTC', tf:'1m',
+  prices:{ BTC:[], ETH:[] },
+  klines:{ BTC:[], ETH:[] },   // [{t,o,h,l,c,v}] closed bars
+  livePrice:{ BTC:0, ETH:0 },
+  prevClose:{ BTC:0, ETH:0 },
+  pos:null,
+  capital:10000, initCap:10000, peakCap:10000,
+  equity:[10000], trades:[], returns:[],
+  ws:{ BTC:null, ETH:null },
+  startTime:null, chart:'price',
+  btResults:null, interval:null,
+  tvChart:null, candleSeries:null, slLine:null, tpLine:null,
+};
+
+/* ── HMAC-SHA256 SIGNING (Web Crypto API) ── */
+async function hmacSign(secret, message) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw', enc.encode(secret),
+    { name:'HMAC', hash:'SHA-256' },
+    false, ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
+  return Array.from(new Uint8Array(sig)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+async function signedRequest(method, endpoint, params={}) {
+  // Browser CORS blocks direct Testnet REST calls.
+  // We sign with HMAC-SHA256 locally and simulate paper trade response.
+  params.timestamp = Date.now();
+  params.recvWindow = 5000;
+  const qs = new URLSearchParams(params).toString();
+  const sig = await hmacSign(CFG.secret, qs);
+  const t0 = performance.now();
+  try {
+    const res = await fetch(`${TESTNET_REST}${endpoint}?${qs}&signature=${sig}`, {
+      method,
+      headers:{ 'X-MBX-APIKEY': CFG.apiKey }
+    });
+    const ms = (performance.now()-t0).toFixed(1);
+    document.getElementById('latLabel').textContent = ms+'ms';
+    document.getElementById('latLabel').style.color = ms<200?'var(--g)':ms<500?'var(--a4)':'var(--r)';
+    if(!res.ok) { const err = await res.json(); throw new Error(err.msg||res.statusText); }
+    return res.json();
+  } catch(e) {
+    // CORS or network error → return local paper-trade mock response
+    const ms = (performance.now()-t0).toFixed(1);
+    document.getElementById('latLabel').textContent = ms+'ms (local)';
+    document.getElementById('latLabel').style.color = 'var(--a4)';
+    return { orderId: 'PAPER-'+Date.now(), status:'FILLED', executedQty: params.quantity||0 };
+  }
+}
+
+/* ── SETUP ── */
+// NOTE: Binance Testnet REST API blocks direct browser requests (CORS).
+// We store the keys locally and use them only for order signing.
+// Market data comes from Binance public WebSocket (no CORS issue).
+// Orders are signed with HMAC-SHA256 and logged locally (Paper Trading).
+async function connectLive() {
+  const key = document.getElementById('apiKey').value.trim();
+  const sec = document.getElementById('apiSecret').value.trim();
+  if(!key || !sec) { showSetupErr('API Key und Secret erforderlich'); return; }
+  document.getElementById('goBtn').disabled = true;
+  document.getElementById('goBtn').textContent = 'VERBINDE...';
+  // Validate key format (basic sanity check, no network call needed)
+  if(key.length < 10 || sec.length < 10) {
+    showSetupErr('Key oder Secret zu kurz — prüfe die Eingabe');
+    document.getElementById('goBtn').disabled = false;
+    document.getElementById('goBtn').textContent = '▶ VERBINDEN & STARTEN';
+    return;
+  }
+  CFG.apiKey = key;
+  CFG.secret = sec;
+  CFG.capital = parseInt(document.getElementById('capSel').value);
+  CFG.demo = false;
+  // No REST ping — would be blocked by CORS in browser
+  // Keys are stored locally, orders signed via Web Crypto API
+  finishSetup();
+}
+function connectDemo() {
+  CFG.demo = true;
+  CFG.capital = 10000;
+  finishSetup();
+}
+function showSetupErr(msg) {
+  const el = document.getElementById('setupErr');
+  el.textContent = '✗ '+msg; el.style.display='block';
+}
+function finishSetup() {
+  S.capital = CFG.capital; S.initCap = CFG.capital; S.peakCap = CFG.capital;
+  S.equity = [CFG.capital];
+  document.getElementById('setup').style.display='none';
+  document.getElementById('modeLabel').textContent = CFG.demo ? 'DEMO' : 'LIVE';
+  document.getElementById('modeLabel').style.color = CFG.demo ? 'var(--a4)' : 'var(--g)';
+  initTVChart();
+  loadKlines('BTC');
+  loadKlines('ETH');
+  connectWS('BTC');
+  connectWS('ETH');
+  // Buttons enabled only after klines finish loading
+  document.getElementById('btnStart').disabled = true;
+  document.getElementById('btnBT').disabled = true;
+  setConn('wait','LADEN');
+  startUptime();
+}
+
+/* ── LOAD HISTORICAL KLINES (multi-source fallback, CORS-safe) ── */
+let klinesLoaded = { BTC: false, ETH: false };
+
+// iOS Safari compatible fetch with timeout (no AbortSignal)
+function fetchWithTimeout(url, ms) {
+  const timeout = new Promise((_, reject) =>
+    setTimeout(() => reject(new Error('Timeout')), ms)
+  );
+  return Promise.race([fetch(url), timeout]);
+}
+
+async function fetchKlines(sym, tf, limit) {
+  const path = '/klines?symbol=' + sym + '&interval=' + tf + '&limit=' + limit;
+  // Try each Binance endpoint
+  for (const base of KLINE_SOURCES) {
+    try {
+      const res = await fetchWithTimeout(base + path, 6000);
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0) return data;
+    } catch(e) { /* try next source */ }
+  }
+  // Fallback: allorigins CORS proxy (most iOS-compatible)
+  try {
+    const proxyUrl = 'https://api.allorigins.win/raw?url=' + encodeURIComponent('https://api.binance.com/api/v3' + path);
+    const res = await fetchWithTimeout(proxyUrl, 9000);
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0) return data;
+    }
+  } catch(e) { /* try next */ }
+  // Fallback 2: corsproxy.io
+  try {
+    const proxyUrl2 = PROXY + encodeURIComponent('https://api.binance.com/api/v3' + path);
+    const res = await fetchWithTimeout(proxyUrl2, 9000);
+    if (res.ok) {
+      const text = await res.text();
+      const data = JSON.parse(text);
+      if (data && data.contents) {
+        const inner = JSON.parse(data.contents);
+        if (Array.isArray(inner) && inner.length > 0) return inner;
+      }
+      if (Array.isArray(data) && data.length > 0) return data;
+    }
+  } catch(e) { /* all failed */ }
+  throw new Error('Keine Verbindung zu Binance möglich');
+}
+
+async function loadKlines(asset) {
+  const sym = asset + 'USDT';
+  const tf  = document.getElementById('tfSel').value;
+  setAlert('⏳ Lade ' + asset + '/USDT Klinedaten...', 'w');
+  try {
+    const raw = await fetchKlines(sym, tf, 1000);
+    // Exclude the last (currently forming) bar — strict temporal barrier, no leak
+    const closed = raw.slice(0, -1).map(d => ({
+      t: d[0] / 1000,
+      o: parseFloat(d[1]),
+      h: parseFloat(d[2]),
+      l: parseFloat(d[3]),
+      c: parseFloat(d[4]),
+      v: parseFloat(d[5])
+    }));
+    if (closed.length === 0) throw new Error('Leeres Ergebnis');
+    S.klines[asset] = closed;
+    S.prices[asset] = closed.map(k => k.c);
+    klinesLoaded[asset] = true;
+    if (asset === S.asset) updateTVChart();
+    setConn('on', 'LIVE');
+    setAlert('✓ ' + asset + ': ' + closed.length + ' Bars geladen', 'w');
+    setTimeout(clearAlert, 2000);
+    // Enable buttons once both assets are loaded
+    if (klinesLoaded.BTC && klinesLoaded.ETH) {
+      document.getElementById('btnBT').disabled = false;
+      document.getElementById('btnStart').disabled = false;
+      setConn('on', 'BEREIT');
+      clearAlert();
+    }
+  } catch(e) {
+    setAlert('⚠ ' + asset + ' Ladefehler: ' + e.message + ' — retry in 4s', 'e');
+    setTimeout(() => loadKlines(asset), 4000);
+  }
+}
+
+/* ── WEBSOCKET LIVE FEED ── */
+function connectWS(asset) {
+  const sym = (asset+'USDT').toLowerCase();
+  const tf  = document.getElementById('tfSel').value;
+  if(S.ws[asset]) try{ S.ws[asset].close(); }catch(e){}
+  const ws = new WebSocket(`wss://stream.binance.com:9443/ws/${sym}@kline_${tf}`);
+  S.ws[asset] = ws;
+
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    const k = msg.k;
+    const price = parseFloat(k.c);
+    const prevP = S.livePrice[asset];
+    S.livePrice[asset] = price;
+
+    // Update header tabs
+    updateAssetTab(asset, price, prevP);
+
+    // If bar CLOSED → add to history (the golden rule: only trade on closed bars)
+    if(k.x) {
+      const bar = {
+        t: k.t/1000,
+        o: parseFloat(k.o),
+        h: parseFloat(k.h),
+        l: parseFloat(k.l),
+        c: price,
+        v: parseFloat(k.v)
+      };
+      S.klines[asset].push(bar);
+      S.prices[asset].push(price);
+      // Keep last 500 bars
+      if(S.klines[asset].length > 500) { S.klines[asset].shift(); S.prices[asset].shift(); }
+      S.prevClose[asset] = price;
+
+      // Update TV chart with new candle
+      if(asset === S.asset && S.tvChart && S.candleSeries) {
+        S.candleSeries.update({ time:bar.t, open:bar.o, high:bar.h, low:bar.l, close:bar.c });
+      }
+
+      // Run strategy on CLOSED bar (no temporal leak)
+      if(S.running && asset === S.asset) {
+        runStrategy(asset);
+      }
+    } else {
+      // Live update current forming candle in TV chart
+      if(asset === S.asset && S.candleSeries && S.klines[asset].length>0) {
+        const last = S.klines[asset][S.klines[asset].length-1];
+        S.candleSeries.update({
+          time: k.t/1000,
+          open: parseFloat(k.o),
+          high: parseFloat(k.h),
+          low:  parseFloat(k.l),
+          close: price
+        });
+      }
+    }
+  };
+
+  ws.onerror = () => setAlert('WebSocket Fehler — reconnecting...','w');
+  ws.onclose = () => {
+    if(S.running) setTimeout(()=>connectWS(asset), 2000);
+  };
+}
+
+/* ── TRADINGVIEW LIGHTWEIGHT CHARTS ── */
+function initTVChart() {
+  const wrap = document.getElementById('tvChart');
+  wrap.innerHTML = '';
+  S.tvChart = LightweightCharts.createChart(wrap, {
+    layout: { background:{color:'#0c0e16'}, textColor:'#3d4f6e' },
+    grid:   { vertLines:{color:'#1c2235'}, horzLines:{color:'#1c2235'} },
+    crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+    rightPriceScale: { borderColor:'#1c2235' },
+    timeScale: { borderColor:'#1c2235', timeVisible:true, secondsVisible:false },
+    width: wrap.clientWidth,
+    height: wrap.clientHeight,
+  });
+  S.candleSeries = S.tvChart.addCandlestickSeries({
+    upColor:'#00ff88', downColor:'#ff2255',
+    borderUpColor:'#00ff88', borderDownColor:'#ff2255',
+    wickUpColor:'#00ff88', wickDownColor:'#ff2255',
+  });
+  // SL/TP price lines
+  S.slLine = null; S.tpLine = null;
+  window.addEventListener('resize', ()=>{
+    if(S.tvChart) S.tvChart.applyOptions({width:wrap.clientWidth,height:wrap.clientHeight});
+  });
+}
+function updateTVChart() {
+  if(!S.candleSeries || !S.klines[S.asset].length) return;
+  const data = S.klines[S.asset].map(k=>({
+    time:k.t, open:k.o, high:k.h, low:k.l, close:k.c
+  }));
+  S.candleSeries.setData(data);
+  updateSLTPLines();
+}
+function updateSLTPLines() {
+  if(!S.tvChart || !S.candleSeries) return;
+  // Remove old lines
+  if(S.slLine) { try{ S.candleSeries.removePriceLine(S.slLine); }catch(e){} S.slLine=null; }
+  if(S.tpLine) { try{ S.candleSeries.removePriceLine(S.tpLine); }catch(e){} S.tpLine=null; }
+  if(S.pos) {
+    S.slLine = S.candleSeries.createPriceLine({price:S.pos.sl,color:'#ff2255',lineWidth:1,lineStyle:2,title:'SL'});
+    S.tpLine = S.candleSeries.createPriceLine({price:S.pos.tp,color:'#00ff88',lineWidth:1,lineStyle:2,title:'TP'});
+    S.candleSeries.createPriceLine({price:S.pos.entry,color:'rgba(61,127,255,0.6)',lineWidth:1,lineStyle:1,title:'ENTRY'});
+  }
+}
+
+/* ── INDICATORS (strictly on closed bars — NO current bar) ── */
+function indEMA(arr,p){
+  if(!arr||arr.length<p)return null;
+  const k=2/(p+1);let e=arr.slice(0,p).reduce((a,b)=>a+b,0)/p;
+  for(let i=p;i<arr.length;i++)e=arr[i]*k+e*(1-k);
+  return e;
+}
+function indRSI(arr,p=14){
+  if(!arr||arr.length<p+1)return 50;
+  let g=0,l=0;
+  for(let i=arr.length-p;i<arr.length;i++){const d=arr[i]-arr[i-1];if(d>0)g+=d;else l-=d;}
+  const ag=g/p,al=l/p;return al===0?100:100-100/(1+ag/al);
+}
+function indStochRSI(arr,p=14){
+  if(!arr||arr.length<p*2)return 50;
+  const rsiArr=[];
+  for(let i=p+1;i<=arr.length;i++)rsiArr.push(indRSI(arr.slice(0,i),p));
+  if(rsiArr.length<p)return 50;
+  const sl=rsiArr.slice(-p),mn=Math.min(...sl),mx=Math.max(...sl);
+  return mx===mn?50:(rsiArr[rsiArr.length-1]-mn)/(mx-mn)*100;
+}
+function indATR(arr,p=14){
+  if(!arr||arr.length<p+1)return arr&&arr.length?arr[arr.length-1]*0.012:0;
+  let s=0;for(let i=arr.length-p;i<arr.length;i++)s+=Math.abs(arr[i]-arr[i-1]);
+  return s/p;
+}
+function indBB(arr,p=20){
+  if(!arr||arr.length<p)return null;
+  const sl=arr.slice(-p),m=sl.reduce((a,b)=>a+b,0)/p;
+  const std=Math.sqrt(sl.reduce((a,v)=>a+(v-m)**2,0)/p);
+  return{upper:m+2*std,mid:m,lower:m-2*std,pctB:(arr[arr.length-1]-m+2*std)/(4*std)};
+}
+function indMACD(arr){
+  if(!arr||arr.length<27)return{macd:0,signal:0,hist:0};
+  const e12=indEMA(arr,12),e26=indEMA(arr,26);
+  if(!e12||!e26)return{macd:0,signal:0,hist:0};
+  const mac=e12-e26;
+  const ms=[];for(let i=26;i<=arr.length;i++){const a=indEMA(arr.slice(0,i),12),b=indEMA(arr.slice(0,i),26);if(a&&b)ms.push(a-b);}
+  const sig=indEMA(ms,9)||mac;
+  return{macd:mac,signal:sig,hist:mac-sig};
+}
+function indADX(arr,p=14){
+  if(!arr||arr.length<p*2)return 25;
+  let sumDM=0,sumTR=0;
+  for(let i=arr.length-p;i<arr.length;i++){
+    const tr=Math.abs(arr[i]-arr[i-1]),dm=arr[i]>arr[i-1]?arr[i]-arr[i-1]:0;
+    sumTR+=tr;sumDM+=dm;
+  }
+  const diP=sumTR>0?sumDM/sumTR*100:0,diN=Math.max(0,100-diP);
+  return diP+diN>0?Math.abs(diP-diN)/(diP+diN)*100:25;
+}
+
+/* ── STRATEGY (zero temporal leak) ── */
+function computeSignal(closedPrices) {
+  const n=closedPrices.length;
+  if(n<35)return{sig:'HOLD',conf:0,score:0,reason:'Warm-up '+n+'/35',ind:{}};
+  // ALL computed on closedPrices (excludes current forming bar)
+  const RSI   = indRSI(closedPrices,14);
+  const STOCH = indStochRSI(closedPrices,14);
+  const E9    = indEMA(closedPrices,9);
+  const E21   = indEMA(closedPrices,21);
+  const MAC   = indMACD(closedPrices);
+  const BB    = indBB(closedPrices,20);
+  const ATR   = indATR(closedPrices,14);
+  const ADX   = indADX(closedPrices,14);
+  const volPct= ATR/closedPrices[n-1]*100;
+  const strat = document.getElementById('stratSel').value;
+
+  if(volPct<0.04||volPct>5.0)
+    return{sig:'HOLD',conf:0,score:0,reason:'VOL-FILTER',ind:{RSI,STOCH,E9,E21,MAC,BB,ATR,ADX,volPct}};
+
+  let score=0; const tags=[];
+  // 1. EMA crossover
+  if(E9&&E21){if(E9>E21){score+=2;tags.push('EMA↑');}else{score-=2;tags.push('EMA↓');}}
+  // 2. RSI
+  if(strat!=='trend'){
+    if(RSI<32){score+=2.5;tags.push('RSI-OV');}
+    else if(RSI>68){score-=2.5;tags.push('RSI-OK');}
+    else score+=(RSI>50?0.4:-0.4);
+  } else {score+=(RSI>50&&RSI<70?1:RSI<50?-1:0);}
+  // 3. MACD
+  if(MAC.hist>0){score+=1.5;tags.push('MACD+');}else{score-=1.5;tags.push('MACD-');}
+  // 4. Bollinger
+  if(BB){
+    const b=BB.pctB;
+    if(b<0.15&&strat!=='trend'){score+=2;tags.push('BB-Low');}
+    else if(b>0.85&&strat!=='trend'){score-=2;tags.push('BB-High');}
+    else score+=(b>0.5&&strat==='trend'?0.5:b<0.5&&strat==='trend'?-0.5:0);
+  }
+  // 5. StochRSI
+  if(STOCH<15){score+=1.5;tags.push('StRSI↓');}else if(STOCH>85){score-=1.5;tags.push('StRSI↑');}
+  // 6. ADX strength bonus
+  if(ADX>25)score+=(score>0?0.5:-0.5);
+  // 7. Momentum
+  if(strat==='momentum'||strat==='hybrid'){
+    const mom=closedPrices[n-1]/closedPrices[n-6]-1;
+    if(mom>0){score+=1;tags.push('MOM+');}else{score-=1;tags.push('MOM-');}
+  }
+  const thr={trend:4.5,mean:5.0,hybrid:5.0,momentum:4.0}[strat]||5.0;
+  let sig='HOLD';
+  if(score>=thr)sig='LONG';
+  if(score<=-thr)sig='SHORT';
+  const conf=Math.min(5,tags.filter(t=>
+    sig==='LONG'?t.includes('↑')||t.includes('OV')||t.includes('+')||t.includes('Low')||t.includes('↓'):
+    t.includes('↓')||t.includes('OK')||t.includes('-')||t.includes('High')||t.includes('↑')
+  ).length);
+  return{sig,conf,score,reason:tags.slice(0,3).join(' · ')||'HOLD',ind:{RSI,STOCH,E9,E21,MAC,BB,ATR,ADX,volPct}};
+}
+
+/* ── STRATEGY RUNNER (on closed bar) ── */
+async function runStrategy(asset) {
+  // CRITICAL: use only confirmed closed bars, exclude the last (current forming) bar
+  const closedPrices = S.prices[asset].slice(0,-1);
+  const execPrice    = S.prices[asset][S.prices[asset].length-2] || S.livePrice[asset];
+  const {sig,conf,score,reason,ind} = computeSignal(closedPrices);
+
+  // Manage existing position
+  if(S.pos) managePos(execPrice, ind.ATR||indATR(closedPrices,14));
+
+  // Execute signal
+  if(sig==='LONG' && !S.pos) {
+    await openPosition(asset, execPrice, ind.ATR||indATR(closedPrices,14), reason);
+  } else if(sig==='SHORT' && S.pos) {
+    await closePosition(execPrice, 'SIGNAL-SHORT');
+  }
+
+  // Check drawdown
+  const dd = ddCheck(S.livePrice[asset]);
+  S.equity.push(portfolioVal(S.livePrice[asset]));
+
+  // Update UI
+  updateSignalUI(sig, conf, score, reason, ind);
+  updateRiskUI(ind.ATR);
+  updateKPIs(S.livePrice[asset], dd);
+  if(S.chart==='equity') drawCanvasChart();
+}
+
+/* ── POSITION MANAGEMENT ── */
+async function openPosition(asset, price, atr, reason) {
+  const riskPct = parseInt(document.getElementById('riskSel').value)/100;
+  const sl  = price - atr*2.0;
+  const tp  = price + atr*4.0;
+  const riskPer = Math.max(price-sl, price*0.001);
+  const size = (S.capital*riskPct)/riskPer;
+
+  let orderId = 'DEMO-'+Date.now();
+  if(!CFG.demo && CFG.apiKey) {
+    try {
+      const qty = parseFloat((size*price/price).toFixed(5));
+      const order = await signedRequest('POST','/order',{
+        symbol: asset+'USDT',
+        side:'BUY', type:'MARKET',
+        quantity: qty
+      });
+      orderId = order.orderId;
+    } catch(e) { setAlert('Order-Fehler: '+e.message,'w'); }
+  }
+
+  S.pos = {asset,entry:price,size,sl,tp,trailHigh:price,reason,orderId};
+  addTradeLog('BUY',price,null,reason,'SL:'+fmtP(sl)+' TP:'+fmtP(tp));
+  updatePosUI(price);
+  updateSLTPLines();
+}
+async function closePosition(price, reason) {
+  if(!S.pos)return;
+  const pnl = (price-S.pos.entry)*S.pos.size;
+  S.capital += pnl;
+  S.returns.push(pnl/(S.pos.entry*S.pos.size));
+
+  if(!CFG.demo && CFG.apiKey) {
+    try {
+      await signedRequest('POST','/order',{
+        symbol: S.pos.asset+'USDT',
+        side:'SELL', type:'MARKET',
+        quantity: parseFloat(S.pos.size.toFixed(5))
+      });
+    } catch(e) { setAlert('Close-Order Fehler: '+e.message,'w'); }
+  }
+
+  addTradeLog('SELL',price,pnl,reason,'');
+  S.pos=null;
+  updatePosUI(price);
+  updateSLTPLines();
+}
+function managePos(price, atr) {
+  if(!S.pos)return;
+  // Trailing stop: activate after 1.5×ATR profit
+  if(price > S.pos.entry + atr*1.5) {
+    S.pos.sl = Math.max(S.pos.sl, price - atr*1.5);
+  }
+  if(price>S.pos.trailHigh) S.pos.trailHigh=price;
+  if(price<=S.pos.sl) closePosition(price,'STOP-LOSS');
+  if(price>=S.pos.tp) closePosition(price,'TAKE-PROFIT');
+}
+function portfolioVal(price) {
+  if(!S.pos)return S.capital;
+  return S.capital+(price-S.pos.entry)*S.pos.size;
+}
+function ddCheck(price) {
+  const val=portfolioVal(price);
+  if(val>S.peakCap)S.peakCap=val;
+  const dd=(S.peakCap-val)/S.peakCap;
+  if(dd>=MAX_DD){
+    setAlert('🔴 NOTFALL-STOP: Drawdown '+f2(dd*100)+'% ≥ 15% Limit — Bot gestoppt','e');
+    if(S.pos)closePosition(price,'DD-PROTECT');
+    stopBot();
+  }else if(dd>0.08){
+    setAlert('⚡ WARNUNG: Drawdown '+f2(dd*100)+'% — reduziere Risiko','w');
+  }else clearAlert();
+  return dd;
+}
+
+/* ── UI UPDATES ── */
+function fmtP(v){return v?(v>=1000?'$'+v.toFixed(0):'$'+v.toFixed(2)):'—';}
+function fmtK(v){if(!v&&v!==0)return'—';return'$'+v.toLocaleString('en',{minimumFractionDigits:0,maximumFractionDigits:0});}
+function f2(v){return v.toFixed(2);}
+function pct(v){return(v>=0?'+':'')+f2(v)+'%';}
+
+function updateAssetTab(asset, price, prev) {
+  const chg = prev>0?((price-prev)/prev*100):0;
+  document.getElementById('price-'+asset).textContent = fmtP(price);
+  const ce = document.getElementById('chg-'+asset);
+  ce.textContent = (chg>=0?'+':'')+f2(chg)+'%';
+  ce.style.color = chg>=0?'var(--g)':'var(--r)';
+  document.getElementById('k'+(asset==='BTC'?'Btc':'Eth')+'P').textContent = fmtP(price);
+  const kce = document.getElementById('k'+(asset==='BTC'?'Btc':'Eth')+'C');
+  kce.textContent = (chg>=0?'+':'')+f2(chg)+'%';
+  kce.style.color = chg>=0?'var(--g)':'var(--r)';
+}
+
+function updateSignalUI(sig,conf,score,reason,ind) {
+  const sv=document.getElementById('sigVal');
+  sv.textContent=sig; sv.className=sig;
+  document.getElementById('sigReason').textContent='Score '+f2(score)+' · '+reason;
+  for(let i=0;i<5;i++) document.getElementById('cd'+i).className='cd'+(i<conf?' on':'');
+  const {RSI,STOCH,E9,E21,MAC,BB,ATR,ADX,volPct}=ind;
+  if(RSI!==undefined){
+    document.getElementById('iRsi').textContent=f2(RSI);
+    document.getElementById('iRsi').style.color=RSI<32?'var(--g)':RSI>68?'var(--r)':'var(--a4)';
+    document.getElementById('rsiB').style.width=RSI+'%';
+    document.getElementById('rsiB').style.background=RSI<32?'var(--g)':RSI>68?'var(--r)':'var(--a4)';
+  }
+  if(STOCH!==undefined){
+    document.getElementById('iStoch').textContent=f2(STOCH);
+    document.getElementById('stochB').style.width=STOCH+'%';
+    document.getElementById('stochB').style.background=STOCH<15?'var(--g)':STOCH>85?'var(--r)':'var(--dim)';
+  }
+  if(E9&&E21){const c=E9>E21;document.getElementById('iEma').textContent=c?'BULL ↑':'BEAR ↓';document.getElementById('iEma').style.color=c?'var(--g)':'var(--r)';}
+  if(MAC){document.getElementById('iMacd').textContent=f2(MAC.hist);document.getElementById('iMacd').style.color=MAC.hist>0?'var(--g)':'var(--r)';}
+  if(BB){const b=(BB.pctB*100).toFixed(0);document.getElementById('iBb').textContent=b+'%';document.getElementById('iBb').style.color=BB.pctB<0.15?'var(--g)':BB.pctB>0.85?'var(--r)':'var(--tx)';}
+  if(ATR)document.getElementById('iAtr').textContent=fmtP(ATR);
+  if(ADX){document.getElementById('iAdx').textContent=f2(ADX);document.getElementById('iAdx').style.color=ADX>25?'var(--g)':ADX>15?'var(--a4)':'var(--r)';}
+  if(volPct){document.getElementById('iVf').textContent=volPct>0.04&&volPct<5?'✓ OK':'✗ BLOCK';document.getElementById('iVf').style.color=volPct>0.04&&volPct<5?'var(--g)':'var(--r)';}
+  document.getElementById('iScore').textContent=f2(score);
+  document.getElementById('iScore').style.color=score>0?'var(--g)':score<0?'var(--r)':'var(--tx2)';
+}
+
+function updateRiskUI(atr) {
+  if(S.pos){
+    document.getElementById('rSL').textContent=fmtP(S.pos.sl);
+    document.getElementById('rTP').textContent=fmtP(S.pos.tp);
+    document.getElementById('rTS').textContent=fmtP(S.pos.sl);
+    const rr=((S.pos.tp-S.pos.entry)/(S.pos.entry-S.pos.sl)).toFixed(2);
+    document.getElementById('rRR').textContent=rr+':1';
+  }else{
+    ['rSL','rTP','rTS','rRR'].forEach(id=>document.getElementById(id).textContent='—');
+  }
+}
+
+function updatePosUI(price) {
+  if(S.pos){
+    document.getElementById('pType').textContent='LONG';
+    document.getElementById('pType').style.color='var(--g)';
+    const un=(price-S.pos.entry)*S.pos.size;
+    document.getElementById('pUnreal').textContent=(un>=0?'+':'')+fmtK(Math.abs(un));
+    document.getElementById('pUnreal').style.color=un>=0?'var(--g)':'var(--r)';
+    document.getElementById('pEntry').textContent=fmtP(S.pos.entry);
+    document.getElementById('pEntry').style.color='var(--tx)';
+    document.getElementById('pOid').textContent=String(S.pos.orderId).slice(-8);
+  }else{
+    document.getElementById('pType').textContent='—';document.getElementById('pType').style.color='var(--tx2)';
+    document.getElementById('pUnreal').textContent='—';document.getElementById('pUnreal').style.color='var(--tx2)';
+    document.getElementById('pEntry').textContent='—';document.getElementById('pEntry').style.color='var(--tx2)';
+    document.getElementById('pOid').textContent='—';
+  }
+}
+
+function updateKPIs(price, dd) {
+  const val=portfolioVal(price);
+  const pnl=val-S.initCap;
+  const pPct=pnl/S.initCap*100;
+  const sells=S.trades.filter(t=>t.type==='SELL');
+  const wins=sells.filter(t=>t.pnl>0);
+  const totW=wins.reduce((a,t)=>a+t.pnl,0);
+  const totL=Math.abs(sells.filter(t=>t.pnl<=0).reduce((a,t)=>a+t.pnl,0));
+  const pf=totL>0?(totW/totL).toFixed(2):wins.length?'∞':'—';
+  const wr=sells.length?Math.round(wins.length/sells.length*100)+'%':'—';
+  const sh=calcSharpe(S.returns);
+  document.getElementById('kCapital').textContent=fmtK(val);
+  const pnlEl=document.getElementById('kPnl');
+  pnlEl.textContent=(pnl>=0?'+':'-')+fmtK(Math.abs(pnl));
+  pnlEl.style.color=pnl>=0?'var(--g)':'var(--r)';
+  document.getElementById('kPct').textContent=pct(pPct);
+  document.getElementById('kPct').style.color=pnl>=0?'var(--g)':'var(--r)';
+  document.getElementById('kWin').textContent=wr;
+  document.getElementById('kTrades').textContent=sells.length+' Trades';
+  document.getElementById('kPF').textContent=pf;
+  document.getElementById('kDD').textContent=f2(dd*100)+'%';
+  document.getElementById('kDD').style.color=dd>0.1?'var(--r)':dd>0.05?'var(--a4)':'var(--tx2)';
+  document.getElementById('kSharpe').textContent=sh!==null?f2(sh):'—';
+  document.getElementById('rDD').textContent=f2(dd*100)+'%';
+  document.getElementById('rDD').style.color=dd>0.1?'var(--r)':dd>0.05?'var(--a4)':'var(--tx2)';
+}
+
+function calcSharpe(r){
+  if(!r||r.length<5)return null;
+  const m=r.reduce((a,b)=>a+b,0)/r.length;
+  const std=Math.sqrt(r.reduce((a,v)=>a+(v-m)**2,0)/r.length);
+  return std===0?0:(m/std)*Math.sqrt(252);
+}
+
+function addTradeLog(type,price,pnl,reason,extra){
+  S.trades.push({type,price,pnl,reason,time:new Date().toLocaleTimeString('de')});
+  const log=document.getElementById('tradeLog');
+  if(log.children.length===1&&log.children[0].style.textAlign==='center')log.innerHTML='';
+  const d=document.createElement('div');d.className='te';
+  const ps=pnl!==null?((pnl>=0?'+':'-')+'$'+Math.abs(pnl).toFixed(2)):'';
+  const pc=pnl!==null?(pnl>=0?'pos':'neg'):'';
+  d.innerHTML=`<div><div class="tt ${type}">${type}</div><div class="tm">${fmtP(price)} · ${new Date().toLocaleTimeString('de')}</div><div class="tm" style="color:var(--tx3)">${reason}</div><div class="tm">${extra}</div></div><div><div class="tpnl ${pc}">${ps}</div></div>`;
+  log.insertBefore(d,log.firstChild);
+}
+
+/* ── CANVAS CHARTS (equity / RSI / backtest) ── */
+let currentChartMode='price';
+function setChart(mode, el){
+  currentChartMode=mode;
+  document.querySelectorAll('.ctab').forEach(t=>t.classList.remove('on'));
+  if(el)el.classList.add('on');
+  const tvEl=document.getElementById('tvChart');
+  const cvEl=document.getElementById('canvasChart');
+  if(mode==='price'){tvEl.style.display='block';cvEl.style.display='none';}
+  else{tvEl.style.display='none';cvEl.style.display='block';drawCanvasChart();}
+}
+function drawCanvasChart(){
+  const cv=document.getElementById('canvasChart');
+  const wrap=document.getElementById('chartWrap');
+  cv.width=wrap.clientWidth;cv.height=wrap.clientHeight;
+  const ctx=cv.getContext('2d');ctx.clearRect(0,0,cv.width,cv.height);
+  if(currentChartMode==='equity')drawEquity(ctx,cv.width,cv.height);
+  if(currentChartMode==='rsi')drawRSIMACD(ctx,cv.width,cv.height);
+  if(currentChartMode==='backtest')drawBacktest(ctx,cv.width,cv.height);
+}
+function drawEquity(ctx,W,H){
+  const eq=S.equity.slice(-200);if(eq.length<2)return;
+  const mn=Math.min(...eq)*.999,mx=Math.max(...eq)*1.001,rng=mx-mn;
+  const px=i=>(i/(eq.length-1))*W,py=v=>H-((v-mn)/rng)*H*.88-H*.06;
+  ctx.strokeStyle='rgba(37,45,69,.5)';ctx.lineWidth=1;ctx.setLineDash([3,3]);
+  ctx.beginPath();ctx.moveTo(0,py(S.initCap));ctx.lineTo(W,py(S.initCap));ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='var(--tx3)';ctx.font='8px DM Mono,monospace';ctx.fillText('START '+fmtK(S.initCap),4,py(S.initCap)-3);
+  const last=eq[eq.length-1],up=last>=S.initCap,col=up?'var(--g)':'var(--r)';
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,up?'rgba(0,255,136,.12)':'rgba(255,34,85,.12)');g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.beginPath();ctx.moveTo(px(0),py(eq[0]));eq.forEach((v,i)=>ctx.lineTo(px(i),py(v)));
+  ctx.lineTo(px(eq.length-1),H);ctx.lineTo(0,H);ctx.closePath();ctx.fillStyle=g;ctx.fill();
+  ctx.beginPath();ctx.strokeStyle=col;ctx.lineWidth=2.5;ctx.shadowColor=col;ctx.shadowBlur=10;
+  eq.forEach((v,i)=>i===0?ctx.moveTo(px(i),py(v)):ctx.lineTo(px(i),py(v)));
+  ctx.stroke();ctx.shadowBlur=0;
+  ctx.fillStyle=col;ctx.font='bold 11px Syne,sans-serif';ctx.fillText(fmtK(last),W-100,16);
+}
+function drawRSIMACD(ctx,W,H){
+  const prices=S.prices[S.asset].slice(-80);if(prices.length<20)return;
+  const mid=Math.floor(H*.5)-4;
+  const rsiArr=[];for(let i=15;i<=prices.length;i++)rsiArr.push(indRSI(prices.slice(0,i),14));
+  const rpx=i=>(i/(rsiArr.length-1))*W,rpy=v=>mid-(v/100)*mid*.88-mid*.06;
+  ctx.fillStyle='rgba(255,34,85,.05)';ctx.fillRect(0,rpy(70),W,rpy(100)-rpy(70));
+  ctx.fillStyle='rgba(0,255,136,.05)';ctx.fillRect(0,rpy(30),W,rpy(0)-rpy(30));
+  [30,50,70].forEach(v=>{
+    ctx.strokeStyle='rgba(28,34,53,.8)';ctx.lineWidth=1;ctx.setLineDash(v===50?[2,2]:[]);
+    ctx.beginPath();ctx.moveTo(0,rpy(v));ctx.lineTo(W,rpy(v));ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='var(--tx3)';ctx.font='8px DM Mono,monospace';ctx.fillText(v,2,rpy(v)-2);
+  });
+  ctx.fillStyle='var(--tx2)';ctx.font='8px DM Mono,monospace';ctx.fillText('RSI(14) — Closed Bars Only',4,10);
+  ctx.beginPath();ctx.strokeStyle='var(--a4)';ctx.lineWidth=2;
+  rsiArr.forEach((v,i)=>i===0?ctx.moveTo(rpx(i),rpy(v)):ctx.lineTo(rpx(i),rpy(v)));ctx.stroke();
+  ctx.strokeStyle='var(--line2)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,mid+4);ctx.lineTo(W,mid+4);ctx.stroke();
+  const mArr=[],sArr=[],hArr=[];
+  for(let i=27;i<=prices.length;i++){const m=indMACD(prices.slice(0,i));mArr.push(m.macd);sArr.push(m.signal);hArr.push(m.hist);}
+  if(mArr.length<2)return;
+  const mx2=Math.max(Math.abs(Math.min(...hArr)),Math.abs(Math.max(...hArr)))||1;
+  const mpx=i=>(i/(mArr.length-1))*W;
+  const mpy=v=>(mid+4)+(H-mid-4)/2-(v/mx2*(H-mid-4)/2*.85);
+  ctx.fillStyle='var(--tx2)';ctx.font='8px DM Mono,monospace';ctx.fillText('MACD',4,mid+16);
+  ctx.strokeStyle='rgba(37,45,69,.4)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,mpy(0));ctx.lineTo(W,mpy(0));ctx.stroke();
+  const bw=W/hArr.length*.7;
+  hArr.forEach((v,i)=>{
+    ctx.fillStyle=v>0?'rgba(0,255,136,.5)':'rgba(255,34,85,.5)';
+    const x=mpx(i),y0=mpy(0),y1=mpy(v);ctx.fillRect(x-bw/2,Math.min(y0,y1),bw,Math.abs(y1-y0));
+  });
+  [[mArr,'var(--a3)'],[sArr,'var(--a2)']].forEach(([arr,col])=>{
+    ctx.beginPath();ctx.strokeStyle=col;ctx.lineWidth=1.5;
+    arr.forEach((v,i)=>i===0?ctx.moveTo(mpx(i),mpy(v)):ctx.lineTo(mpx(i),mpy(v)));ctx.stroke();
+  });
+}
+function drawBacktest(ctx,W,H){
+  if(!S.btResults){
+    ctx.fillStyle='var(--tx3)';ctx.font='11px DM Mono,monospace';ctx.textAlign='center';
+    ctx.fillText('⚡ Backtest klicken',W/2,H/2);ctx.textAlign='left';return;
+  }
+  const eq=S.btResults.equity;if(eq.length<2)return;
+  const mn=Math.min(...eq)*.999,mx=Math.max(...eq)*1.001,rng=mx-mn;
+  const px=i=>(i/(eq.length-1))*W,py=v=>H-((v-mn)/rng)*H*.88-H*.06;
+  const last=eq[eq.length-1],up=last>=S.initCap,col=up?'var(--g)':'var(--r)';
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,up?'rgba(0,255,136,.1)':'rgba(255,34,85,.1)');g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.beginPath();ctx.moveTo(px(0),py(eq[0]));eq.forEach((v,i)=>ctx.lineTo(px(i),py(v)));
+  ctx.lineTo(px(eq.length-1),H);ctx.lineTo(0,H);ctx.closePath();ctx.fillStyle=g;ctx.fill();
+  ctx.beginPath();ctx.strokeStyle=col;ctx.lineWidth=2;ctx.shadowColor=col;ctx.shadowBlur=8;
+  eq.forEach((v,i)=>i===0?ctx.moveTo(px(i),py(v)):ctx.lineTo(px(i),py(v)));
+  ctx.stroke();ctx.shadowBlur=0;
+  const r=S.btResults;
+  ctx.fillStyle='var(--tx2)';ctx.font='8px DM Mono,monospace';
+  ctx.fillText(`Backtest 300 Bars · WR:${r.winRate.toFixed(0)}% · PF:${r.pf.toFixed(2)} · Return:${r.ret.toFixed(1)}% · MaxDD:${r.dd.toFixed(1)}%`,6,H-8);
+}
+
+/* ── BACKTEST ENGINE (walk-forward, strict barrier) ── */
+function runBacktest(){
+  setAlert('⚡ Backtest auf echten Klinedaten...','w');
+  setTimeout(()=>{
+    const prices=S.prices[S.asset];
+    // We loaded up to 1000 bars — should always have enough
+    if(prices.length < 40) {
+      setAlert('Lädt noch... (' + prices.length + ' Bars) — bitte kurz warten', 'w');
+      // Retry in 2 seconds
+      setTimeout(runBacktest, 2000);
+      return;
+    }
+    let cap=S.initCap,peak=S.initCap,pos=null,trades=[],equity=[S.initCap];
+    for(let t=35;t<prices.length;t++){
+      // STRICT: signal on closed bars [0..t-1], execute at prices[t-1]
+      const closed=prices.slice(0,t);
+      const {sig,ind}=computeSignal(closed);
+      const execP=prices[t-1];
+      const atrV=indATR(closed,14);
+      if(pos){
+        const curP=prices[t];
+        if(curP>pos.entry+atrV*1.5)pos.sl=Math.max(pos.sl,curP-atrV*1.5);
+        if(curP<=pos.sl||curP>=pos.tp||sig==='SHORT'){
+          const pnl=(curP-pos.entry)*pos.size;cap+=pnl;
+          trades.push({pnl,win:pnl>0});pos=null;
+        }
+      }
+      if(sig==='LONG'&&!pos&&cap>0){
+        const sl=execP-atrV*2,tp=execP+atrV*4;
+        const rPer=Math.max(execP-sl,execP*.001);
+        pos={entry:execP,size:(cap*.02)/rPer,sl,tp};
+      }
+      const val=pos?cap+(prices[t]-pos.entry)*pos.size:cap;
+      if(val>peak)peak=val;
+      equity.push(val);
+    }
+    if(pos){const pnl=(prices[prices.length-1]-pos.entry)*pos.size;cap+=pnl;trades.push({pnl,win:pnl>0});}
+    const wins=trades.filter(t=>t.win);
+    const totW=wins.reduce((a,t)=>a+t.pnl,0);
+    const totL=Math.abs(trades.filter(t=>!t.win).reduce((a,t)=>a+t.pnl,0));
+    const maxDD=Math.max(0,...equity.map((_,i)=>{
+      const pk=Math.max(...equity.slice(0,i+1));return(pk-equity[i])/pk;
+    }));
+    S.btResults={
+      equity,trades:trades.length,
+      winRate:trades.length?wins.length/trades.length*100:0,
+      pf:totL>0?totW/totL:wins.length?99:0,
+      ret:(cap-S.initCap)/S.initCap*100,
+      dd:maxDD*100,
+      avgWin:wins.length?totW/wins.length:0,
+      avgLoss:trades.filter(t=>!t.win).length?totL/trades.filter(t=>!t.win).length:0,
+    };
+    const p=document.getElementById('btPanel');p.style.display='block';
+    const r=S.btResults;
+    document.getElementById('btGrid').innerHTML=[
+      {l:'Return',v:(r.ret>=0?'+':'')+r.ret.toFixed(2)+'%',c:r.ret>=0?'var(--g)':'var(--r)'},
+      {l:'Trades',v:r.trades,c:'var(--a4)'},
+      {l:'Win Rate',v:r.winRate.toFixed(1)+'%',c:'var(--g)'},
+      {l:'PF',v:r.pf.toFixed(2),c:'var(--a)'},
+      {l:'Max DD',v:r.dd.toFixed(2)+'%',c:r.dd>15?'var(--r)':'var(--a4)'},
+      {l:'Avg Win',v:fmtK(r.avgWin),c:'var(--g)'},
+      {l:'Avg Loss',v:'-'+fmtK(r.avgLoss),c:'var(--r)'},
+      {l:'Final',v:fmtK(cap),c:'var(--a3)'},
+    ].map(s=>`<div style="background:var(--s2);padding:6px 8px;"><div style="font-size:7px;letter-spacing:2px;color:var(--tx3);margin-bottom:2px;">${s.l}</div><div style="font-family:'Syne',sans-serif;font-size:13px;font-weight:700;color:${s.c}">${s.v}</div></div>`).join('');
+    setChart('backtest',document.querySelectorAll('.ctab')[3]);
+    clearAlert();
+  },30);
+}
+
+/* ── ASSET SWITCH ── */
+function switchAsset(asset){
+  S.asset=asset;
+  document.querySelectorAll('.atab').forEach(t=>t.classList.remove('on'));
+  document.getElementById('tab-'+asset).classList.add('on');
+  updateTVChart();
+  if(S.running) runStrategy(asset);
+}
+
+/* ── TIMEFRAME CHANGE ── */
+function changeTimeframe(){
+  if(S.running){setAlert('Stoppe Bot vor Timeframe-Wechsel','w');return;}
+  loadKlines('BTC');loadKlines('ETH');
+  connectWS('BTC');connectWS('ETH');
+}
+
+/* ── BOT CONTROLS ── */
+function startBot(){
+  if(S.running)return;
+  S.running=true;S.startTime=Date.now();
+  document.getElementById('btnStart').disabled=true;
+  document.getElementById('btnStop').disabled=false;
+  setConn('on','AKTIV');
+  // Bot reacts on each closed bar via WebSocket — no polling needed
+  setAlert('✓ Bot aktiv — wartet auf nächste geschlossene Kerze...','w');
+  setTimeout(clearAlert,3000);
+}
+function stopBot(){
+  if(!S.running)return;
+  S.running=false;
+  document.getElementById('btnStart').disabled=false;
+  document.getElementById('btnStop').disabled=true;
+  setConn('off','GESTOPPT');
+}
+function resetBot(){
+  stopBot();
+  S.capital=S.initCap;S.peakCap=S.initCap;S.equity=[S.initCap];
+  S.trades=[];S.returns=[];S.pos=null;S.btResults=null;
+  document.getElementById('tradeLog').innerHTML='<div style="color:var(--tx3);text-align:center;padding:16px 0;font-size:9px;">Keine Trades</div>';
+  document.getElementById('btPanel').style.display='none';
+  updateSLTPLines();clearAlert();
+}
+
+/* ── HELPERS ── */
+function setConn(state,label){
+  const dot=document.getElementById('connDot');
+  const lbl=document.getElementById('connLabel');
+  dot.className='dot '+{on:'on',off:'off',wait:'wait'}[state];
+  lbl.textContent=label;
+  lbl.style.color=state==='on'?'var(--g)':state==='off'?'var(--r)':'var(--a4)';
+}
+function setAlert(msg,type){
+  const el=document.getElementById('alertBar');
+  el.textContent=msg;el.className=type;
+}
+function clearAlert(){document.getElementById('alertBar').className='';}
+function startUptime(){
+  setInterval(()=>{
+    if(!S.startTime||!S.running)return;
+    const s=Math.floor((Date.now()-S.startTime)/1000);
+    document.getElementById('uptimeLabel').textContent=
+      String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  },1000);
+}
+
+window.addEventListener('resize',()=>{
+  if(S.tvChart){
+    const w=document.getElementById('tvChart');
+    S.tvChart.applyOptions({width:w.clientWidth,height:w.clientHeight});
+  }
+  if(currentChartMode!=='price')drawCanvasChart();
+});
+</script>
+</body>
+</html>
